@@ -1,0 +1,24 @@
+name: orderflow
+version: "0.1.0"
+config-version: 2
+profile: orderflow
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+
+models:
+  orderflow:
+    staging:
+      +materialized: view
+    intermediate:
+      +materialized: view
+    marts:
+      +materialized: table
+
+seeds:
+  orderflow:
+    +column_types:
+      occurred_at: timestamp
+      cost_date: date

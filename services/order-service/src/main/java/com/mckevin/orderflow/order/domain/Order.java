@@ -39,6 +39,26 @@ public final class Order {
         return new Order(id, customerId, offerCode, address, placedAt);
     }
 
+    /**
+     * Reconstitue une commande depuis la persistance, sans rejouer les transitions.
+     * L'historique doit commencer par PENDING_ELIGIBILITY et finir par l'état courant.
+     */
+    public static Order restore(OrderId id, CustomerId customerId, OfferCode offerCode,
+                                InstallationAddress address, Instant placedAt, List<OrderStatus> history,
+                                LineId lineId, InvoiceId invoiceId, String failureReason) {
+        if (history == null || history.isEmpty() || history.getFirst() != OrderStatus.PENDING_ELIGIBILITY) {
+            throw new IllegalArgumentException("Historique de commande invalide : " + history);
+        }
+        Order order = new Order(id, customerId, offerCode, address, placedAt);
+        order.history.clear();
+        order.history.addAll(history);
+        order.status = history.getLast();
+        order.lineId = lineId;
+        order.invoiceId = invoiceId;
+        order.failureReason = failureReason;
+        return order;
+    }
+
     public void confirmEligibility() {
         requireStatus(OrderStatus.PENDING_ELIGIBILITY, "confirmer l'éligibilité");
         moveTo(OrderStatus.PENDING_PROVISIONING);

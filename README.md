@@ -4,7 +4,7 @@ Migration du back-office de commande d'offres télécom d'un middleware legacy v
 sur Kubernetes, avec une usine logicielle sécurisée, un outillage d'exploitation et un lakehouse de KPI.
 
 > Projet personnel d'apprentissage réalisé par lots (Master 2 Architecture et Développement Logiciel, 3iL).
-> **État actuel : lot 1 – saga de commande (order-service).**
+> **État actuel : lots 1 à 8 écrits.** Voir la colonne « Vérifié » : certaines briques n'ont pas encore pu être compilées ou testées.
 
 ## Lots
 

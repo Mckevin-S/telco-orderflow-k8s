@@ -1,114 +1,104 @@
 # telco-orderflow-k8s
 
-Migration du back-office de commande d'offres télécom d'un middleware legacy vers des microservices
-sur Kubernetes, avec une usine logicielle sécurisée, un outillage d'exploitation et un lakehouse de KPI.
+Migration du back-office de commande d'offres télécom d'un **middleware legacy sur VM** vers des
+**microservices sur Kubernetes** (stratégie *strangler fig*), avec une usine logicielle sécurisée,
+un outillage d'exploitation (CLI Go, assistant IA de runbooks) et un lakehouse de KPI et de coûts.
 
-> Projet personnel d'apprentissage réalisé par lots (Master 2 Architecture et Développement Logiciel, 3iL).
-> **État actuel : lots 1 à 8 écrits.** Voir la colonne « Vérifié » : certaines briques n'ont pas encore pu être compilées ou testées.
+> Projet personnel d'apprentissage (Master 2 Architecture et Développement Logiciel, 3iL Ingénieurs).
+> Le tableau « Vérification » dit précisément ce qui a été exécuté et ce qui reste à exécuter en CI.
+
+## Architecture
+
+```text
+ Abonné ─▶ selfcare-web (React)      Conseiller ─▶ backoffice-web (Angular)
+                 │                                      │
+                 └──────────────▶ gateway (Spring Cloud Gateway, strangler fig) ◀── plan de migration
+                                     │ NEW                         │ LEGACY
+                                     ▼                             ▼
+                         order-service (Java, saga)          legacy-oms (Node, XML, VM)
+                          │  PostgreSQL + outbox
+                          ▼
+             Kafka orderflow.saga.commands / replies (+ DLT)
+                          ▲
+                          │  inbox + outbox
+                 billing-adapter (.NET 8 : éligibilité, provisioning, facturation simulés)
+
+ Exploitation : orderctl (Go) · runbook-assistant (Python + LLM local) · Prometheus/Grafana/ELK
+ Données     : événements ─▶ dbt (DuckDB / Snowflake) ─▶ KPI + FinOps ─▶ prévision de capacité (Slurm)
+ Plateforme  : Helm + Argo Rollouts (canary analysé par orderctl) · OpenShift · Terraform/Terragrunt AWS·Azure·GCP
+```
+
+## Composants
+
+| Dossier | Rôle | Technologies |
+|---|---|---|
+| `services/order-service` | Prise de commande, saga orchestrée, outbox | Java 21, Spring Boot 3.4, architecture hexagonale, JPA, Flyway, Kafka |
+| `services/billing-adapter` | Participant de la saga (éligibilité, provisioning, facturation) | .NET 8, EF Core, Confluent.Kafka, inbox/outbox |
+| `services/gateway` | Routage legacy / nouveau service par fonctionnalité | Spring Cloud Gateway |
+| `legacy/middleware` | Ancien OMS (XML, stockage fichier), conteneurisé tel quel | Node.js sans dépendance |
+| `web/backoffice-web` | Suivi de saga, réponse forcée, avancement de la migration | Angular 19 |
+| `web/selfcare-web` | Suivi de commande par l'abonné | React 19, Vite |
+| `tools/orderctl` | Migration, état d'une commande, analyse canary, promote/rollback | Go (bibliothèque standard) |
+| `ops/runbook-assistant` | Réponses sourcées à partir des runbooks | Python, BM25, Ollama (optionnel) |
+| `data/dbt`, `data/airflow` | KPI quotidiens et FinOps, orchestration | dbt, DuckDB, Snowflake, Airflow |
+| `hpc/` | Prévision de capacité en job batch | Python, Slurm |
+| `deploy/` | Chart Helm, Rollout canary, NetworkPolicies, OpenShift | Helm, Argo Rollouts |
+| `infra/` | VPC, ECS, S3, IAM, App Service, Key Vault, GCS ; VM legacy | Terraform, Terragrunt, CloudFormation, Ansible, Vagrant |
+| `observability/` | Métriques, SLO, alertes, tableaux de bord, journaux | Prometheus, Grafana, ELK |
+
+Documentation : [ADR](docs/adr), [contrat des messages](docs/contracts/saga-messages.md),
+[dossier de migration](docs/migration/dossier-de-migration.md), [runbooks](docs/runbooks).
+
+## Démarrer
+
+```bash
+cp .env.example .env
+docker compose --profile core up -d --build                 # services, legacy, fronts, PostgreSQL, Kafka
+docker compose --profile observabilite up -d                # Prometheus :9090, Grafana :3000, Kibana :5601
+docker compose --profile ia up -d                           # assistant de runbooks :8095 + Ollama
+docker compose --profile data run --rm dbt                  # KPI dans DuckDB
+docker compose --profile hpc up -d && docker compose exec slurm sbatch /shared/slurm/capacity-forecast.sbatch
+```
+
+Back-office : http://localhost:4200 · Self-care : http://localhost:5174 · Passerelle : http://localhost:8080
 
 ## Lots
 
-| Lot | Contenu | État |
+| Lot | Contenu | Branche |
 |---|---|---|
-| 1 | Saga de commande en TDD (order-service, architecture hexagonale) | en cours : code écrit, tests à exécuter |
-| 2 | billing-adapter .NET 8, Kafka, PostgreSQL et outbox transactionnelle | à venir |
-| 3 | Middleware legacy conteneurisé, passerelle *strangler fig*, Ansible/Vagrant | à venir |
-| 4 | Back-office Angular et self-care React | à venir |
-| 5 | Usine logicielle : GitHub Actions, GitLab CI, Jenkins, Azure Pipelines, SonarQube, SAST/DAST | à venir |
-| 6 | Kubernetes, OpenShift, Argo Rollouts, orderctl (Go), Terraform/Terragrunt, CloudFormation | à venir |
-| 7 | Assistant IA de runbooks, lakehouse dbt/Airflow | à venir |
-| 8 | Observabilité, FinOps, Slurm, tests de charge k6 | à venir |
+| 1 | Saga de commande en TDD (order-service hexagonal) | `feature/lot1-saga-commande` |
+| 2 | PostgreSQL, outbox, Kafka ; billing-adapter .NET | `feature/lot2-billing-dotnet` |
+| 3 | Legacy conteneurisé, passerelle strangler fig, Ansible/Vagrant | `feature/lot3-legacy-strangler` |
+| 4 | Back-office Angular, self-care React | `feature/lot4-fronts` |
+| 5 | Usine logicielle : GitHub Actions, GitLab CI, Jenkins, Azure Pipelines, sécurité | `feature/lot5-usine-logicielle` |
+| 6 | Kubernetes, OpenShift, Argo Rollouts, orderctl, IaC multi-cloud | `feature/lot6-k8s-openshift-canary` |
+| 7 | Assistant IA de runbooks, lakehouse dbt/Airflow | `feature/lot7-ia-runbooks-data` |
+| 8 | Observabilité, FinOps, Slurm, k6, Compose | `feature/lot8-observabilite-finops-hpc` |
 
-## Lot 1 – order-service
+## Vérification
 
-La saga orchestrée enchaîne **éligibilité → provisioning de la ligne → facturation**, et compense
-(suppression de la ligne) quand la facturation échoue. Détails : [ADR 0002](docs/adr/0002-saga-orchestree.md).
+Exécuté pendant le développement (environnement sans accès à Maven Central ni au SDK .NET) :
 
-```text
-PENDING_ELIGIBILITY ──ok──▶ PENDING_PROVISIONING ──ok──▶ PENDING_BILLING ──ok──▶ COMPLETED
-       │ ko / annulation           │ ko                         │ ko
-       ▼                           ▼                            ▼
- REJECTED / CANCELLED          CANCELLED                    COMPENSATING ──ligne supprimée──▶ CANCELLED
-```
-
-### Architecture
-
-```text
-services/order-service/src/main/java/com/mckevin/orderflow/order/
-├── domain/          Agrégat Order, objets valeur, machine à états (Java pur)
-├── application/     OrderSagaService + ports in/out (sans Spring)
-├── adapter/
-│   ├── in/web/      API REST, Problem Details (RFC 9457)
-│   └── out/         Persistance en mémoire, émetteur de commandes (journal) – remplacés au lot 2
-└── config/          Câblage Spring
-```
-
-Les règles de dépendance sont vérifiées par ArchUnit ([ADR 0001](docs/adr/0001-architecture-hexagonale.md)).
-
-### Prérequis
-
-- JDK 21
-- Maven 3.9 ou plus
-
-### Lancer les tests
-
-```bash
-cd services/order-service
-mvn verify
-```
-
-`mvn verify` exécute :
-
-| Type | Classe ou fichier | Ce qui est vérifié |
+| Composant | Commande | Résultat |
 |---|---|---|
-| Unitaires | `OrderTest` | Transitions de l'agrégat, objets valeur |
-| Unitaires | `OrderSagaServiceTest` | Orchestration, compensation, idempotence |
-| BDD | `saga_commande.feature` (Cucumber, en français) | Scénarios métier de la saga |
-| Architecture | `HexagonalArchitectureTest` (ArchUnit) | Domaine et application sans Spring |
-| Intégration | `OrderControllerIT` (Spring Boot + MockMvc) | API REST de bout en bout |
-| Couverture | JaCoCo | ≥ 90 % des lignes du domaine et de l'application |
+| legacy-oms | `npm test` | 6 tests ✅ |
+| selfcare-web | `npm test`, `tsc -b`, `npx playwright test` | 9 tests Vitest ✅, types ✅, 2 E2E ✅ |
+| backoffice-web | `npm run test:ci`, `ng build`, `npx playwright test` | 6 tests Karma ✅ (84 % des lignes), build ✅, 2 E2E ✅ |
+| orderctl | `go vet`, `go test -race -cover` | 4 paquets ✅ |
+| runbook-assistant | `pytest` | 13 tests ✅ (94 %) |
+| dbt | `dbt build --target duckdb`, `sqlfluff lint` | 26/26 ✅, lint ✅ |
+| capacity-forecast | `python -m unittest` + exécution sur l'export dbt | 8 tests ✅ |
+| CloudFormation | `cfn-lint` | ✅ |
+| Terraform / Terragrunt | analyse syntaxique HCL (20 fichiers) | ✅ (`terraform validate` en CI) |
+| Semgrep | règles du projet (`.semgrep.yml`) | 0 alerte ✅ |
+| order-service | domaine + application compilés avec `javac` (Java 21), contrôles de comportement | ✅ partiel |
 
-### Démarrer le service
-
-```bash
-cd services/order-service
-mvn spring-boot:run
-```
-
-Exemple de saga complète (port 8081) :
-
-```bash
-ID=$(curl -s -X POST localhost:8081/api/orders -H 'Content-Type: application/json' \
-  -d '{"customerId":"CUST-42","offerCode":"FIBRE-2G","street":"12 rue des Lilas","postalCode":"87000","city":"Limoges"}' \
-  | jq -r .id)
-
-curl -s -X POST localhost:8081/api/orders/$ID/saga-replies -H 'Content-Type: application/json' -d '{"type":"ELIGIBILITY_CONFIRMED"}'
-curl -s -X POST localhost:8081/api/orders/$ID/saga-replies -H 'Content-Type: application/json' -d '{"type":"LINE_PROVISIONED","lineId":"LINE-001"}'
-curl -s -X POST localhost:8081/api/orders/$ID/saga-replies -H 'Content-Type: application/json' -d '{"type":"CUSTOMER_BILLED","invoiceId":"INV-001"}'
-curl -s localhost:8081/api/orders/$ID
-```
-
-L'endpoint `/saga-replies` simule les participants tant que Kafka n'est pas branché (lot 2).
-
-### API
-
-| Méthode | Chemin | Rôle |
-|---|---|---|
-| POST | `/api/orders` | Passer une commande (201 + `Location`) |
-| GET | `/api/orders/{id}` | Consulter une commande |
-| POST | `/api/orders/{id}/cancel` | Annuler (avant éligibilité ; sinon 409) |
-| POST | `/api/orders/{id}/saga-replies` | Simuler la réponse d'un participant |
-| GET | `/api/orders/{id}/saga-commands` | Commandes de saga émises pour la commande |
-| GET | `/actuator/health` | Sondes liveness / readiness |
+**Pas encore exécuté** (outil ou dépôt de paquets inaccessible ici) — la première CI GitHub le fera :
+tests Maven d'order-service et de la passerelle (JUnit, Cucumber, ArchUnit, MockMvc, Testcontainers, JaCoCo),
+`dotnet test` du billing-adapter, `helm lint`, `terraform validate`, builds Docker, `docker compose up`, k6,
+chargement du DAG Airflow.
 
 ## Méthode
 
-- TDD : test rouge, code minimal, refactorisation.
-- Git Flow : `main`, `develop`, `feature/lotN-…`, `release/x.y.z` ; Conventional Commits.
-- Une pull request par lot, relue avant fusion dans `develop`.
-
-## Limites connues (lot 1)
-
-- Persistance en mémoire : les commandes sont perdues au redémarrage (PostgreSQL au lot 2).
-- Pas encore de messagerie réelle : les commandes de saga sont journalisées (Kafka au lot 2).
-- Pas encore d'atomicité entre sauvegarde et émission (outbox au lot 2).
+TDD, Clean Code, Conventional Commits, Git Flow (`main`, `develop`, `feature/lotN-…`), revue de code par lot,
+architecture hexagonale vérifiée par ArchUnit, aucun secret dans le dépôt (`.env.example`, gitleaks).

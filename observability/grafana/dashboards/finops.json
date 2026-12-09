@@ -1,0 +1,87 @@
+{
+  "uid": "orderflow-finops",
+  "title": "OrderFlow – FinOps",
+  "schemaVersion": 39,
+  "version": 1,
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "tags": [
+    "orderflow",
+    "finops"
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "Source",
+      "gridPos": {
+        "h": 4,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "Coût par commande aboutie : modèle dbt `kpi_finops_cost_per_order` (exports de facturation AWS, Azure, GCP et coûts Kubernetes). Requêtes de pods : `kube_pod_container_resource_requests` (kube-state-metrics)."
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "CPU demandé par service (cœurs)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (container) (kube_pod_container_resource_requests{namespace=\"orderflow\",resource=\"cpu\"})",
+          "legendFormat": "{{container}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Mémoire demandée par service",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 4
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (container) (kube_pod_container_resource_requests{namespace=\"orderflow\",resource=\"memory\"})",
+          "legendFormat": "{{container}}"
+        }
+      ]
+    }
+  ]
+}

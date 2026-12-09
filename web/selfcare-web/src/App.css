@@ -1,0 +1,12 @@
+:root { font-family: system-ui, sans-serif; color: #1b1f24; background: #f6f7f9; }
+.tracker { max-width: 36rem; margin: 3rem auto; padding: 2rem; background: #fff; border-radius: 12px; }
+form { display: grid; gap: .5rem; margin-bottom: 1.5rem; }
+input, button { font: inherit; padding: .6rem .8rem; border-radius: 8px; border: 1px solid #c9ced6; }
+button { background: #0b5fff; color: #fff; border: none; cursor: pointer; }
+button:disabled { opacity: .6; }
+.steps { list-style: none; padding: 0; display: grid; gap: .5rem; }
+.steps li { padding: .5rem .75rem; border-radius: 8px; background: #eef1f5; }
+.steps li.done { background: #e3f4e8; }
+.steps li.current { background: #e6eeff; font-weight: 600; }
+.steps li.failed { background: #fde8e8; }
+.error, .reason { color: #b42318; }

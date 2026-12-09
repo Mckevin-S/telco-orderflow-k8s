@@ -1,0 +1,13 @@
+{
+  "name": "legacy-oms",
+  "version": "2.3.7",
+  "description": "Ancien middleware de gestion des commandes (OMS) : API XML, stockage fichier. Conservé pour la migration strangler fig.",
+  "private": true,
+  "main": "src/server.js",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "license": "UNLICENSED"
+}

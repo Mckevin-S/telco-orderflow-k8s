@@ -1,0 +1,33 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: gateway
+
+# Plan de migration : chaque ligne bascule indépendamment (target: LEGACY → NEW).
+orderflow:
+  migration:
+    legacy-uri: ${LEGACY_OMS_URI:http://localhost:8090}
+    routes:
+      - feature: prise-de-commande
+        path: /api/orders/**
+        target: NEW
+        new-uri: ${ORDER_SERVICE_URI:http://localhost:8081}
+        legacy-path: /oms/orders
+      - feature: eligibilite
+        path: /api/eligibility/**
+        target: LEGACY
+        new-uri: ${BILLING_ADAPTER_URI:http://localhost:5080}
+        legacy-path: /oms/eligibility
+      - feature: recherche-historique
+        path: /api/history/orders/**
+        target: LEGACY
+        new-uri: ${ORDER_SERVICE_URI:http://localhost:8081}
+        legacy-path: /oms/orders
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,gateway

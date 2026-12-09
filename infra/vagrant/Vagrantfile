@@ -1,0 +1,15 @@
+# VM qui reproduit l'hébergement historique du middleware legacy (avant migration vers Kubernetes).
+Vagrant.configure("2") do |config|
+  config.vm.define "legacy" do |legacy|
+    legacy.vm.box = "ubuntu/jammy64"
+    legacy.vm.hostname = "legacy-oms"
+    legacy.vm.network "private_network", ip: "192.168.56.10"
+    legacy.vm.synced_folder "../..", "/vagrant", disabled: true
+
+    legacy.vm.provider "virtualbox" do |vb|
+      vb.name = "telco-orderflow-legacy"
+      vb.memory = 1024
+      vb.cpus = 1
+    end
+  end
+end

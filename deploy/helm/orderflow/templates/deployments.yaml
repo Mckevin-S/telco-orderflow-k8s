@@ -1,0 +1,83 @@
+{{- $components := list
+  (dict "name" "gateway" "image" "gateway" "cfg" .Values.gateway "health" "/actuator/health" "enabled" true)
+  (dict "name" "billing-adapter" "image" "billing-adapter" "cfg" .Values.billingAdapter "health" "/health" "enabled" true)
+  (dict "name" "legacy-oms" "image" "legacy-oms" "cfg" .Values.legacyOms "health" "/oms/health" "enabled" .Values.legacyOms.enabled)
+  (dict "name" "backoffice-web" "image" "backoffice-web" "cfg" .Values.backofficeWeb "health" "/" "enabled" true)
+  (dict "name" "selfcare-web" "image" "selfcare-web" "cfg" .Values.selfcareWeb "health" "/" "enabled" true)
+}}
+{{- range $c := $components }}
+{{- if $c.enabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $c.name }}
+  labels: {{- include "orderflow.labels" $ | nindent 4 }}
+    app.kubernetes.io/name: {{ $c.name }}
+spec:
+  replicas: {{ $c.cfg.replicas }}
+  selector:
+    matchLabels: { app.kubernetes.io/name: {{ $c.name }} }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: {{ $c.name }} }
+      {{- if eq $c.name "gateway" }}
+      annotations:
+        checksum/routes: {{ toJson $.Values.gateway.routes | sha256sum }}
+      {{- end }}
+    spec:
+      securityContext: {{- include "orderflow.podSecurity" $ | nindent 8 }}
+      containers:
+        - name: {{ $c.name }}
+          image: {{ include "orderflow.image" (dict "root" $ "name" $c.image) }}
+          ports: [{ name: http, containerPort: {{ $c.cfg.port }} }]
+          {{- if eq $c.name "gateway" }}
+          env:
+            - { name: SPRING_CONFIG_ADDITIONAL_LOCATION, value: "file:/config/" }
+          volumeMounts:
+            - { name: routes, mountPath: /config, readOnly: true }
+            - { name: tmp, mountPath: /tmp }
+          {{- else if eq $c.name "billing-adapter" }}
+          env:
+            - name: ConnectionStrings__Billing
+              valueFrom: { secretKeyRef: { name: {{ $.Values.billingAdapter.existingSecret }}, key: billing-connection-string } }
+            - { name: Kafka__Enabled, value: "true" }
+            - { name: Kafka__BootstrapServers, value: {{ $.Values.orderService.kafka.bootstrapServers | quote }} }
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+          {{- else if eq $c.name "legacy-oms" }}
+          volumeMounts:
+            - { name: data, mountPath: /data }
+          {{- else }}
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+          {{- end }}
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 512Mi }
+          securityContext: {{- include "orderflow.containerSecurity" $ | nindent 12 }}
+          readinessProbe:
+            httpGet: { path: {{ $c.health }}, port: http }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: {{ $c.health }}, port: http }
+            initialDelaySeconds: 20
+            periodSeconds: 10
+      volumes:
+        - { name: tmp, emptyDir: {} }
+        {{- if eq $c.name "gateway" }}
+        - { name: routes, configMap: { name: gateway-routes } }
+        {{- end }}
+        {{- if eq $c.name "legacy-oms" }}
+        - { name: data, persistentVolumeClaim: { claimName: legacy-oms-data } }
+        {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $c.name }}
+  labels: {{- include "orderflow.labels" $ | nindent 4 }}
+spec:
+  selector: { app.kubernetes.io/name: {{ $c.name }} }
+  ports: [{ name: http, port: {{ $c.cfg.port }}, targetPort: http }]
+{{- end }}
+{{- end }}

@@ -1,0 +1,61 @@
+global:
+  imageRegistry: ghcr.io/mckevin-s
+  imageTag: latest
+  # OpenShift attribue un UID arbitraire : laisser runAsUser vide (voir values-openshift.yaml).
+  runAsUser: 1001
+
+orderService:
+  replicas: 3
+  port: 8081
+  resources:
+    requests: { cpu: 250m, memory: 512Mi }
+    limits: { memory: 768Mi }
+  autoscaling: { minReplicas: 3, maxReplicas: 10, targetCPU: 70 }
+  canary:
+    steps: [10, 30, 60]       # % de trafic à chaque étape
+    pauseMinutes: 5
+    analysis:
+      maxErrorRate: "0.01"
+      maxP95: 300ms
+      minRequests: "100"
+  database:
+    url: jdbc:postgresql://orderflow-postgres:5432/orders
+    user: orders
+    existingSecret: orderflow-db       # clé « order-password » ; créé par External Secrets / Vault
+  kafka:
+    bootstrapServers: orderflow-kafka:9092
+
+gateway:
+  replicas: 2
+  port: 8080
+  legacyUri: http://legacy-oms:8090
+  # Plan de migration : basculer une ligne de LEGACY à NEW puis « helm upgrade ».
+  routes:
+    - { feature: prise-de-commande, path: "/api/orders/**", target: NEW, newUri: "http://order-service:8081", legacyPath: /oms/orders }
+    - { feature: eligibilite, path: "/api/eligibility/**", target: LEGACY, newUri: "http://billing-adapter:5080", legacyPath: /oms/eligibility }
+    - { feature: recherche-historique, path: "/api/history/orders/**", target: LEGACY, newUri: "http://order-service:8081", legacyPath: /oms/orders }
+
+billingAdapter:
+  replicas: 2
+  port: 5080
+  existingSecret: orderflow-db         # clé « billing-connection-string »
+
+legacyOms:
+  enabled: true                        # passera à false après la dernière bascule
+  replicas: 1
+  port: 8090
+
+backofficeWeb: { replicas: 2, port: 8080 }
+selfcareWeb: { replicas: 2, port: 8080 }
+
+ingress:
+  enabled: true
+  className: nginx
+  host: orderflow.local
+  tls: { secretName: orderflow-tls }
+
+route:
+  enabled: false                       # OpenShift : Routes à la place de l'Ingress
+
+networkPolicies:
+  enabled: true

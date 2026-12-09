@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gateway-routes
+  labels: {{- include "orderflow.labels" . | nindent 4 }}
+data:
+  application.yml: |
+    orderflow:
+      migration:
+        legacy-uri: {{ .Values.gateway.legacyUri }}
+        routes:
+        {{- range .Values.gateway.routes }}
+          - feature: {{ .feature }}
+            path: {{ .path | quote }}
+            target: {{ .target }}
+            new-uri: {{ .newUri }}
+            legacy-path: {{ .legacyPath }}
+        {{- end }}
+---
+{{- if .Values.legacyOms.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: legacy-oms-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 1Gi } }
+{{- end }}

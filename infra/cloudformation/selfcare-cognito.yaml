@@ -1,0 +1,60 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Annuaire des abonnés du self-care (Amazon Cognito) : connexion par e-mail, MFA optionnelle,
+  client OAuth 2.0 PKCE pour l'application React.
+
+Parameters:
+  Environment:
+    Type: String
+    AllowedValues: [dev, staging, prod]
+  CallbackUrl:
+    Type: String
+    Description: URL de retour après connexion (ex. https://orderflow.local/callback)
+
+Resources:
+  SubscriberPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub orderflow-${Environment}-abonnes
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      MfaConfiguration: OPTIONAL
+      EnabledMfas: [SOFTWARE_TOKEN_MFA]
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 12
+          RequireLowercase: true
+          RequireUppercase: true
+          RequireNumbers: true
+          RequireSymbols: false
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - Name: verified_email
+            Priority: 1
+      UserPoolTags:
+        project: orderflow
+        environment: !Ref Environment
+
+  SelfcareClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: selfcare-web
+      UserPoolId: !Ref SubscriberPool
+      GenerateSecret: false
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, email]
+      CallbackURLs: [!Ref CallbackUrl]
+      SupportedIdentityProviders: [COGNITO]
+      PreventUserExistenceErrors: ENABLED
+      AccessTokenValidity: 60
+      IdTokenValidity: 60
+      TokenValidityUnits:
+        AccessToken: minutes
+        IdToken: minutes
+
+Outputs:
+  UserPoolId:
+    Value: !Ref SubscriberPool
+  ClientId:
+    Value: !Ref SelfcareClient

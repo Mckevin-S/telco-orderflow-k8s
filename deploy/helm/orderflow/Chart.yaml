@@ -1,0 +1,6 @@
+apiVersion: v2
+name: orderflow
+description: Back-office de commande télécom (saga, passerelle strangler fig, fronts, legacy en transition)
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

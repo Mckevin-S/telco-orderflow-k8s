@@ -50,6 +50,30 @@ class OrderTest {
         }
 
         @Test
+        void refuse_les_objets_valeur_incomplets() {
+            assertThatThrownBy(() -> new CustomerId(" ")).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> new LineId("")).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> new InvoiceId(null)).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> new InstallationAddress(" ", "87000", "Limoges")).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> new InstallationAddress("1 rue", "87000", "")).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> OfferCode.of("FIBRE 2G!")).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> new OrderId(null)).isInstanceOf(NullPointerException.class);
+        }
+
+        @Test
+        void relit_un_identifiant_de_commande() {
+            OrderId id = OrderId.generate();
+            assertThat(OrderId.of(id.toString())).isEqualTo(id);
+        }
+
+        @Test
+        void exige_un_motif_d_echec() {
+            Order order = newOrder();
+            assertThatThrownBy(() -> order.refuseEligibility(" ")).isInstanceOf(IllegalArgumentException.class);
+            assertThat(order.status()).isEqualTo(OrderStatus.PENDING_ELIGIBILITY);
+        }
+
+        @Test
         void normalise_le_code_d_offre_en_majuscules() {
             assertThat(OfferCode.of("fibre-2g").value()).isEqualTo("FIBRE-2G");
         }

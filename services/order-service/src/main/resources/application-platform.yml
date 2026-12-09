@@ -1,8 +1,6 @@
 # Profil « platform » : PostgreSQL + outbox transactionnelle + Kafka.
 # Les secrets viennent de variables d'environnement (jamais du dépôt).
 spring:
-  autoconfigure:
-    exclude: []
   datasource:
     url: ${ORDER_DB_URL:jdbc:postgresql://localhost:5432/orders}
     username: ${ORDER_DB_USER:orders}

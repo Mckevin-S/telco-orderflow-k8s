@@ -56,10 +56,10 @@ resource "azurerm_linux_web_app" "billing" {
   }
 
   app_settings = {
-    WEBSITES_PORT                = "5080"
-    Kafka__Enabled               = "true"
-    Kafka__BootstrapServers      = var.kafka_bootstrap_servers
-    ConnectionStrings__Billing   = "@Microsoft.KeyVault(VaultName=${azurerm_key_vault.this.name};SecretName=billing-connection-string)"
+    WEBSITES_PORT              = "5080"
+    Kafka__Enabled             = "true"
+    Kafka__BootstrapServers    = var.kafka_bootstrap_servers
+    ConnectionStrings__Billing = "@Microsoft.KeyVault(VaultName=${azurerm_key_vault.this.name};SecretName=billing-connection-string)"
   }
   tags = local.tags
 }

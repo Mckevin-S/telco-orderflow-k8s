@@ -1,0 +1,22 @@
+# Build
+target/
+build/
+node_modules/
+dist/
+
+# IDE
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets : seul .env.example est versionné
+.env
+.env.*
+!.env.example
+*.pem
+*.key

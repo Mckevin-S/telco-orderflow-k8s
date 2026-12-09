@@ -1,0 +1,6 @@
+---
+- name: Redémarrer legacy-oms
+  ansible.builtin.systemd:
+    name: legacy-oms
+    state: restarted
+    daemon_reload: true

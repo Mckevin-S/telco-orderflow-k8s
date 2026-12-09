@@ -1,0 +1,17 @@
+[Unit]
+Description=Legacy OMS (middleware de commande, en cours de migration)
+After=network-online.target
+
+[Service]
+User={{ legacy_oms_user }}
+WorkingDirectory={{ legacy_oms_home }}
+Environment=PORT={{ legacy_oms_port }}
+Environment=OMS_DATA_FILE={{ legacy_oms_data_dir }}/orders.json
+ExecStart=/usr/bin/node src/server.js
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths={{ legacy_oms_data_dir }}
+
+[Install]
+WantedBy=multi-user.target

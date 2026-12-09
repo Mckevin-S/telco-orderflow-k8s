@@ -1,0 +1,7 @@
+---
+# Configure la VM historique du middleware legacy, telle qu'en production avant migration.
+- name: Middleware legacy OMS sur VM
+  hosts: legacy
+  become: true
+  roles:
+    - legacy_oms

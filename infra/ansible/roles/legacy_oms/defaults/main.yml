@@ -1,0 +1,7 @@
+---
+legacy_oms_user: oms
+legacy_oms_home: /opt/legacy-oms
+legacy_oms_port: 8090
+legacy_oms_data_dir: /var/lib/legacy-oms
+legacy_oms_source: "{{ playbook_dir }}/../../legacy/middleware/"
+nodejs_major: 22

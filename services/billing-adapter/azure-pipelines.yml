@@ -1,0 +1,52 @@
+# Azure DevOps : pipeline du billing-adapter (.NET), déployé sur Azure App Service.
+trigger:
+  branches: { include: [main, develop] }
+  paths: { include: [services/billing-adapter/*] }
+
+pr:
+  paths: { include: [services/billing-adapter/*] }
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  buildConfiguration: Release
+  workingDirectory: services/billing-adapter
+
+stages:
+  - stage: Build
+    jobs:
+      - job: Test
+        steps:
+          - task: UseDotNet@2
+            inputs: { useGlobalJson: true, workingDirectory: $(workingDirectory) }
+          - script: dotnet test -c $(buildConfiguration) --logger trx --collect:"XPlat Code Coverage"
+            workingDirectory: $(workingDirectory)
+            displayName: Tests xUnit et Reqnroll
+          - task: PublishTestResults@2
+            condition: always()
+            inputs: { testResultsFormat: VSTest, testResultsFiles: '**/*.trx' }
+          - task: PublishCodeCoverageResults@2
+            inputs: { summaryFileLocation: '$(workingDirectory)/**/coverage.cobertura.xml' }
+          - script: dotnet publish src/BillingAdapter.Api -c $(buildConfiguration) -o $(Build.ArtifactStagingDirectory)/app
+            workingDirectory: $(workingDirectory)
+            displayName: Publication
+          - publish: $(Build.ArtifactStagingDirectory)/app
+            artifact: billing-adapter
+
+  - stage: Deploy
+    dependsOn: Build
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+    jobs:
+      - deployment: AppService
+        environment: billing-adapter-prod
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - task: AzureWebApp@1
+                  inputs:
+                    azureSubscription: orderflow-azure   # connexion de service (aucun secret dans le dépôt)
+                    appType: webAppLinux
+                    appName: orderflow-billing-adapter
+                    package: $(Pipeline.Workspace)/billing-adapter

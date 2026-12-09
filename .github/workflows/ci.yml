@@ -1,0 +1,268 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop, "feature/**", "release/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  java:
+    name: Java – ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [order-service, gateway]
+    defaults:
+      run:
+        working-directory: services/${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # analyse SonarQube complète
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Tests unitaires, BDD, architecture, intégration (Testcontainers) et couverture
+        run: mvn -B verify
+      - name: Analyse SonarQube
+        if: env.SONAR_TOKEN != ''
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL || 'https://sonarcloud.io' }}
+        run: >
+          mvn -B -q sonar:sonar
+          -Dsonar.projectKey=telco-orderflow-${{ matrix.service }}
+          -Dsonar.qualitygate.wait=true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rapports-${{ matrix.service }}
+          path: |
+            services/${{ matrix.service }}/target/surefire-reports/
+            services/${{ matrix.service }}/target/failsafe-reports/
+            services/${{ matrix.service }}/target/site/jacoco/
+
+  dotnet:
+    name: .NET – billing-adapter
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/billing-adapter
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: services/billing-adapter/global.json
+      - run: dotnet restore
+      - run: dotnet build --no-restore -c Release
+      - name: Tests xUnit + Reqnroll avec couverture
+        run: dotnet test --no-build -c Release --collect:"XPlat Code Coverage" --logger trx --results-directory TestResults
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rapports-billing-adapter
+          path: services/billing-adapter/TestResults/
+
+  node:
+    name: Node – ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: legacy/middleware
+            test: npm test
+          - app: web/selfcare-web
+            test: npm test && npm run build
+          - app: web/backoffice-web
+            test: npm run test:ci && npx ng build
+    defaults:
+      run:
+        working-directory: ${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci --no-audit --no-fund
+        if: hashFiles(format('{0}/package-lock.json', matrix.app)) != ''
+      - run: ${{ matrix.test }}
+        env:
+          CHROME_BIN: /usr/bin/google-chrome
+
+  e2e:
+    name: E2E Playwright – ${{ matrix.app }}
+    needs: node
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        app: [web/selfcare-web, web/backoffice-web]
+    defaults:
+      run:
+        working-directory: ${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: ${{ matrix.app }}/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-${{ strategy.job-index }}
+          path: ${{ matrix.app }}/playwright-report/
+
+  go:
+    name: Go – orderctl
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/orderctl
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tools/orderctl/go.mod
+      - run: go vet ./...
+      - run: go test -race -coverprofile=coverage.out ./...
+
+  python:
+    name: Python – runbook-assistant et HPC
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install poetry==1.8.5
+      - name: runbook-assistant (Poetry)
+        working-directory: ops/runbook-assistant
+        run: poetry install --no-interaction && poetry run pytest -q
+      - name: prévision de capacité (job Slurm)
+        working-directory: hpc/capacity-forecast
+        run: python -m unittest -v
+
+  data:
+    name: Data – dbt + SQLFluff
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: data/dbt
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: sqlfluff lint models
+      - run: dbt build --profiles-dir . --target duckdb
+
+  security:
+    name: Sécurité – secrets, SAST, dépendances, SBOM
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Secrets commités (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: SAST (Semgrep)
+        run: pipx run semgrep scan --config p/ci --config .semgrep.yml --error --sarif --output semgrep.sarif
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: semgrep.sarif
+          category: semgrep
+      - name: Vulnérabilités des dépendances et de l'IaC (Trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scanners: vuln,misconfig,secret
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: SBOM CycloneDX
+        uses: anchore/sbom-action@v0
+        with:
+          format: cyclonedx-json
+          artifact-name: sbom.cdx.json
+
+  iac:
+    name: IaC – Terraform, Helm, CloudFormation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+      - name: terraform fmt + validate (sans backend)
+        run: |
+          terraform -chdir=infra/terraform fmt -check -recursive
+          for m in infra/terraform/modules/*/; do
+            terraform -chdir="$m" init -backend=false -input=false && terraform -chdir="$m" validate
+          done
+      - uses: azure/setup-helm@v4
+      - run: helm lint deploy/helm/orderflow --strict
+      - run: pip install cfn-lint && cfn-lint infra/cloudformation/*.yaml
+
+  images:
+    name: Images – build, scan et publication
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'
+    needs: [java, dotnet, node, security]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - { name: order-service, context: services/order-service }
+          - { name: gateway, context: services/gateway }
+          - { name: billing-adapter, context: services/billing-adapter }
+          - { name: legacy-oms, context: legacy/middleware }
+          - { name: backoffice-web, context: web/backoffice-web }
+          - { name: selfcare-web, context: web/selfcare-web }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build (cache GitHub Actions)
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          load: true
+          tags: ghcr.io/${{ github.repository_owner }}/${{ matrix.name }}:${{ github.sha }}
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+      - name: Scan de l'image (Trivy)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ghcr.io/${{ github.repository_owner }}/${{ matrix.name }}:${{ github.sha }}
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - run: docker push ghcr.io/${{ github.repository_owner }}/${{ matrix.name }}:${{ github.sha }}

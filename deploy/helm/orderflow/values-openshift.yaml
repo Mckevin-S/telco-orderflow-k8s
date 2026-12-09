@@ -1,0 +1,8 @@
+# Surcharge OpenShift : UID attribué par la plateforme (SCC restricted-v2), Routes au lieu d'Ingress.
+global:
+  runAsUser: null
+ingress:
+  enabled: false
+route:
+  enabled: true
+  host: orderflow.apps-crc.testing

@@ -1,0 +1,43 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Alerte d'exploitation sur les exports KPI : déclenche une notification si le job dbt
+  n'a écrit aucun objet dans le bucket depuis 26 heures.
+
+Parameters:
+  Environment:
+    Type: String
+    AllowedValues: [dev, staging, prod]
+  KpiBucketName:
+    Type: String
+  AlertEmail:
+    Type: String
+
+Resources:
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: !Sub orderflow-${Environment}-alertes-data
+      KmsMasterKeyId: alias/aws/sns
+      Subscription:
+        - Protocol: email
+          Endpoint: !Ref AlertEmail
+
+  MissingExportAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub orderflow-${Environment}-export-kpi-absent
+      AlarmDescription: Aucun export KPI depuis 26 h (voir docs/runbooks/export-kpi-absent.md)
+      Namespace: AWS/S3
+      MetricName: PutRequests
+      Dimensions:
+        - Name: BucketName
+          Value: !Ref KpiBucketName
+        - Name: FilterId
+          Value: EntireBucket
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 26
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: breaching
+      AlarmActions: [!Ref AlertTopic]

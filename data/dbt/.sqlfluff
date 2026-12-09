@@ -1,0 +1,15 @@
+[sqlfluff]
+dialect = duckdb
+templater = jinja
+max_line_length = 120
+exclude_rules = ST06
+
+[sqlfluff:templater:jinja]
+apply_dbt_builtins = True
+
+[sqlfluff:rules:capitalisation.keywords]
+capitalisation_policy = lower
+
+# « provider » est un nom de colonne métier (fournisseur cloud), pas un mot-clé utilisé à tort.
+[sqlfluff:rules:references.keywords]
+ignore_words = provider

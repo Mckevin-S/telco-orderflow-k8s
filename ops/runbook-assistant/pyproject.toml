@@ -1,0 +1,24 @@
+[tool.poetry]
+name = "runbook-assistant"
+version = "0.1.0"
+description = "Assistant d'exploitation : répond aux questions des équipes à partir des runbooks, en citant ses sources"
+authors = ["Mckevin Kamguem <kamguemmckevin@gmail.com>"]
+packages = [{ include = "runbook_assistant", from = "src" }]
+
+[tool.poetry.dependencies]
+python = "^3.12"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^8.3"
+pytest-cov = "^6.0"
+
+[tool.poetry.scripts]
+runbook-assistant = "runbook_assistant.cli:main"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+addopts = "--cov=runbook_assistant --cov-report=term-missing --cov-report=xml"
+
+[build-system]
+requires = ["poetry-core>=1.9"]
+build-backend = "poetry.core.masonry.api"

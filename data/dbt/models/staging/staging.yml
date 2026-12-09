@@ -1,0 +1,23 @@
+version: 2
+
+models:
+  - name: stg_saga_events
+    columns:
+      - name: event_id
+        tests: [unique, not_null]
+      - name: order_id
+        tests: [not_null]
+      - name: status
+        tests:
+          - accepted_values:
+              values: [PENDING_ELIGIBILITY, PENDING_PROVISIONING, PENDING_BILLING, COMPENSATING, COMPLETED, REJECTED, CANCELLED]
+  - name: stg_orders
+    columns:
+      - name: order_id
+        tests: [unique, not_null]
+      - name: technology
+        tests: [not_null]
+  - name: stg_cloud_costs
+    columns:
+      - name: cost_eur
+        tests: [not_null]

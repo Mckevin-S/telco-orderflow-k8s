@@ -1,0 +1,13 @@
+cost_date,provider,service_name,cost_eur
+2026-12-01,aws,ecs-dbt,1.80
+2026-12-01,aws,s3-kpi,0.42
+2026-12-01,azure,app-service-billing,1.10
+2026-12-01,gcp,storage-replica,0.08
+2026-12-01,k8s,order-service,3.20
+2026-12-01,k8s,gateway,1.40
+2026-12-02,aws,ecs-dbt,1.95
+2026-12-02,aws,s3-kpi,0.44
+2026-12-02,azure,app-service-billing,1.10
+2026-12-02,gcp,storage-replica,0.08
+2026-12-02,k8s,order-service,3.60
+2026-12-02,k8s,gateway,1.40

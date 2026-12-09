@@ -1,0 +1,11 @@
+version: 2
+
+seeds:
+  - name: saga_events
+    description: >-
+      Transitions d'état des commandes, alimentées en production par les événements Kafka
+      (connecteur vers le lakehouse) ; jeu d'exemple en local.
+  - name: orders
+  - name: offers
+  - name: cloud_costs
+    description: Coûts journaliers par fournisseur et service (exports de facturation cloud et OpenCost).

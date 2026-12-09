@@ -1,0 +1,19 @@
+orderflow:
+  target: duckdb
+  outputs:
+    # Développement et CI : fichier DuckDB local, aucun compte cloud requis.
+    duckdb:
+      type: duckdb
+      path: target/orderflow.duckdb
+      threads: 4
+    # Production : Snowflake (identifiants injectés par Secrets Manager dans le job ECS).
+    snowflake:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT', 'non-configure') }}"
+      user: "{{ env_var('SNOWFLAKE_USER', 'dbt_orderflow') }}"
+      password: "{{ env_var('SNOWFLAKE_PASSWORD', '') }}"
+      role: TRANSFORMER
+      warehouse: ORDERFLOW_WH
+      database: ORDERFLOW
+      schema: ANALYTICS
+      threads: 8

@@ -169,4 +169,30 @@ class OrderTest {
                     .hasMessageContaining("REJECTED");
         }
     }
+
+    @Nested
+    @DisplayName("réhydratation depuis la persistance")
+    class Restoration {
+
+        @Test
+        void reprend_l_etat_et_l_historique_sans_rejouer_les_transitions() {
+            Order order = Order.restore(OrderId.generate(), new CustomerId("CUST-42"), OfferCode.of("FIBRE-2G"),
+                    new InstallationAddress("12 rue des Lilas", "87000", "Limoges"), NOW,
+                    java.util.List.of(OrderStatus.PENDING_ELIGIBILITY, OrderStatus.PENDING_PROVISIONING,
+                            OrderStatus.PENDING_BILLING),
+                    new LineId("LINE-001"), null, null);
+
+            assertThat(order.status()).isEqualTo(OrderStatus.PENDING_BILLING);
+            assertThat(order.lineId()).contains(new LineId("LINE-001"));
+            order.markBilled(new InvoiceId("INV-001"));
+            assertThat(order.status()).isEqualTo(OrderStatus.COMPLETED);
+        }
+
+        @Test
+        void refuse_un_historique_vide() {
+            assertThatThrownBy(() -> Order.restore(OrderId.generate(), new CustomerId("C"), OfferCode.of("FIBRE-2G"),
+                    new InstallationAddress("r", "87000", "Limoges"), NOW, java.util.List.of(), null, null, null))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
 }

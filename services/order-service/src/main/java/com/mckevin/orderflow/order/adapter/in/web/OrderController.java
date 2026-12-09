@@ -1,6 +1,6 @@
 package com.mckevin.orderflow.order.adapter.in.web;
 
-import com.mckevin.orderflow.order.adapter.out.messaging.LoggingSagaCommandPublisher;
+import com.mckevin.orderflow.order.adapter.out.messaging.SentSagaCommands;
 import com.mckevin.orderflow.order.application.port.in.CancelOrderUseCase;
 import com.mckevin.orderflow.order.application.port.in.GetOrderQuery;
 import com.mckevin.orderflow.order.application.port.in.HandleSagaReplyUseCase;
@@ -30,11 +30,11 @@ public class OrderController {
     private final HandleSagaReplyUseCase handleReply;
     private final CancelOrderUseCase cancelOrder;
     private final GetOrderQuery getOrder;
-    private final LoggingSagaCommandPublisher commandLog;
+    private final SentSagaCommands commandLog;
 
     public OrderController(PlaceOrderUseCase placeOrder, HandleSagaReplyUseCase handleReply,
                            CancelOrderUseCase cancelOrder, GetOrderQuery getOrder,
-                           LoggingSagaCommandPublisher commandLog) {
+                           SentSagaCommands commandLog) {
         this.placeOrder = placeOrder;
         this.handleReply = handleReply;
         this.cancelOrder = cancelOrder;
@@ -62,7 +62,7 @@ public class OrderController {
     }
 
     /**
-     * Simule la réponse d'un participant (lot 1, avant Kafka) : utile pour les démos et les tests E2E.
+     * Simule la réponse d'un participant : utile pour les démos et les tests E2E sans Kafka.
      */
     @PostMapping("/{id}/saga-replies")
     public Map<String, Object> reply(@PathVariable String id, @Valid @RequestBody SagaReplyRequest request) {
@@ -75,6 +75,6 @@ public class OrderController {
     public List<String> sagaCommands(@PathVariable String id) {
         OrderId orderId = OrderId.of(id);
         getOrder.get(orderId);
-        return commandLog.sentFor(orderId).stream().map(c -> c.getClass().getSimpleName()).toList();
+        return commandLog.typesFor(orderId);
     }
 }

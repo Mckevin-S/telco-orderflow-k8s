@@ -1,0 +1,30 @@
+rules:
+  - id: pas-de-system-out-en-production
+    languages: [java]
+    severity: WARNING
+    message: Utiliser SLF4J plutôt que System.out/err (journaux structurés, niveaux).
+    pattern-either:
+      - pattern: System.out.$M(...)
+      - pattern: System.err.$M(...)
+    paths:
+      include: ["services/**/src/main/**"]
+
+  - id: pas-de-secret-en-dur-dans-la-config
+    languages: [yaml]
+    severity: ERROR
+    message: Mot de passe en clair dans la configuration ; utiliser une variable d'environnement ou Vault.
+    patterns:
+      - pattern: "password: $VALUE"
+      - metavariable-regex:
+          metavariable: $VALUE
+          regex: ^(?!\$\{)[^\s]+$
+    paths:
+      include: ["services/**/application*.yml"]
+
+  - id: domaine-sans-framework
+    languages: [java]
+    severity: ERROR
+    message: Le domaine doit rester sans dépendance de framework (architecture hexagonale).
+    pattern-regex: import (org\.springframework|jakarta\.persistence)\.
+    paths:
+      include: ["services/order-service/src/main/java/**/domain/**"]

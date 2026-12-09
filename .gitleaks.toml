@@ -1,0 +1,8 @@
+title = "telco-orderflow-k8s"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Valeurs factices documentées (exemples, tests)"
+paths = ['''\.env\.example$''', '''(^|/)src/test/''', '''(^|/)tests?/''']
